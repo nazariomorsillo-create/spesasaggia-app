@@ -2,7 +2,7 @@
 // La trascrizione la fa il browser (dettatura in italiano); il server capisce quantità e prodotti.
 // Tre stati, sempre scritti a schermo: «Accendo il microfono…», «Sto registrando» (con i secondi), «Microfono spento».
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { quanto, nomeQualita, Icona } from './base.jsx';
+import { quanto, Icona } from './base.jsx';
 
 const Riconoscimento = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 const IPHONE = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -112,15 +112,25 @@ export function useMicrofono(onTesto) {
 
 const tempo = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export function Parla({ mic, proposte, setProposte, attesa, onTesto, onChiudi, onFatto }) {
+export function Parla({ mic, esito, attesa, onTesto, onChiudi, onTogli, onAnnulla }) {
   const [scritto, setScritto] = useState('');
-  const [err, setErr] = useState('');
   const chiudi = () => { mic.annulla(); onChiudi(); };
   useEffect(() => { const f = (e) => e.key === 'Escape' && chiudi(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); });
-  const metti = async () => { setErr(''); try { await onFatto(proposte); } catch (e) { setErr(e.message); } };
-  const ci = proposte.length > 0;
+  const ci = esito.length > 0;
   const avvio = mic.fase === 'avvio'; const registra = mic.fase === 'ascolto';
-  const titolo = avvio ? 'Accendo il microfono…' : registra ? 'Sto registrando' : attesa ? 'Un attimo…' : ci ? 'Ho capito così' : 'Lista a voce';
+  const titolo = avvio ? 'Accendo il microfono…' : registra ? 'Sto registrando' : attesa ? 'Un attimo…' : ci ? 'Fatto: è in lista' : 'Lista a voce';
+  const nelGiro = esito.filter((e) => e.dove); const daAssegnare = esito.filter((e) => !e.dove);
+  const nuove = esito.filter((e) => e.nuova).length;
+  const Riga = ({ e }) => <li>
+    {e.foto ? <img className="foto-detta" src={e.foto} alt="" loading="lazy" /> : <span className="foto-detta vuota" aria-hidden="true"><Icona n={e.dove ? 'negozio' : 'lista'} d={26} /></span>}
+    <div>
+      <b>{e.prodotto || e.voce}</b>
+      <span>{quanto(e.quantita, e.unita)}{e.prodotto && e.prodotto !== e.voce ? ` · ${e.voce}` : ''}{e.nuova ? '' : ' · era già in lista'}</span>
+      {e.dove ? <span className="dove-detta"><Icona n="negozio" d={18} /> Nel giro di <b>{e.dove}</b>{e.prezzo != null ? ` · ${e.prezzo.toFixed(2).replace('.', ',')} €` : ''}{e.offerta ? ' · in offerta' : ''}{e.preferito ? ' · il tuo preferito' : ''}</span>
+        : <span className="dove-detta da-assegnare">Da assegnare a un supermercato: lo scegli in lista</span>}
+    </div>
+    <button type="button" className="b tondo rosso" aria-label={`Togli ${e.prodotto || e.voce}`} onClick={() => onTogli(e)}><Icona n="chiudi" d={22} /></button>
+  </li>;
   return <div className="velo" role="dialog" aria-modal="true" aria-labelledby="parla-titolo">
     <div className="pannello-voce">
       <div className="testa-voce">
@@ -141,15 +151,14 @@ export function Parla({ mic, proposte, setProposte, attesa, onTesto, onChiudi, o
 
       {!mic.ascolta && attesa && <div className="stato-mic capisco" role="status"><span className="pallino" aria-hidden="true" /><b>Sto capendo cosa hai detto…</b></div>}
 
-      {!mic.ascolta && ci && <>
-        <ul className="capito">{proposte.map((c, k) => <li key={`${c.nome}-${k}`}>
-          <div><b>{c.nome}</b><span>{quanto(c.quantita, c.unita, c.circa)}{c.qualita !== 'qualsiasi' ? `, ${nomeQualita(c.qualita).toLowerCase()}` : ''}{c.marca.startsWith('brand:') ? `, ${c.marca.slice(6)}` : ''}{c.nuova ? ', nuovo in elenco' : ''}</span></div>
-          <button type="button" className="b tondo rosso" aria-label={`Togli ${c.nome}`} onClick={() => setProposte(proposte.filter((_, i) => i !== k))}><Icona n="chiudi" d={22} /></button>
-        </li>)}</ul>
+      {!mic.ascolta && ci && !attesa && <>
+        <p className="muto" style={{ margin: '0 0 6px' }}>Messo in lista senza chiederti niente: le cose con un tuo preferito sono già nel giro del loro supermercato.</p>
+        {nelGiro.length > 0 && <><h3 className="titolo-detta"><Icona n="negozio" d={22} /> Già nel giro</h3><ul className="capito dette">{nelGiro.map((e) => <Riga key={e.riga_id} e={e} />)}</ul></>}
+        {daAssegnare.length > 0 && <><h3 className="titolo-detta"><Icona n="lista" d={22} /> In lista, da assegnare</h3><ul className="capito dette">{daAssegnare.map((e) => <Riga key={e.riga_id} e={e} />)}</ul></>}
         {mic.errore && <div className="avviso">{mic.errore}</div>}
-        {err && <div className="errore">{err}</div>}
-        <button type="button" className="b pieno grande" onClick={metti}><Icona n="spunta" /> Metti in lista {proposte.length === 1 ? '1 cosa' : `${proposte.length} cose`}</button>
+        <button type="button" className="b pieno grande" onClick={chiudi}><Icona n="spunta" /> Va bene</button>
         {mic.disponibile && <button type="button" className="b grande" onClick={() => mic.avvia()}><Icona n="microfono" /> Aggiungi altro a voce</button>}
+        {nuove > 0 && <button type="button" className="b grande contorno rosso" onClick={onAnnulla}>Annulla: togli quello che ho detto</button>}
       </>}
 
       {!mic.ascolta && !ci && !attesa && <>

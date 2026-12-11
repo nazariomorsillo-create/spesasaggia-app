@@ -182,7 +182,7 @@ export function capisci(testo, voci, prodotti, { esatto = false } = {}) {
     if (gia) continue;
     capito.push({
       detto: l.detto, voce_id: voce.id, nome: voce.nome, nuova: voce.id ? null : { nome: voce.nome, reparto: voce.reparto, unita: voce.unita },
-      unita: voce.unita, quantita: Math.min(200, tondo(q, passo)), circa, detta: l.n != null || !!l.m, qualita: l.qualita, marca: t?.marca || 'qualsiasi',
+      unita: voce.unita, quantita: Math.min(200, tondo(q, passo)), circa, detta: l.n != null || !!l.m, n: l.n ?? null, misura: l.m?.u || null, qualita: l.qualita, marca: t?.marca || 'qualsiasi',
     });
   }
   return capito;
