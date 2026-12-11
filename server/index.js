@@ -1479,13 +1479,32 @@ app.post('/api/lista/voce', async (req) => {
       return trovato ? { ...c, catalogo: { ean: trovato.ean, nome: trovato.nome, marca: trovato.marca, foto: trovato.foto } } : c;
     }
     const a = abitudine(req.famiglia.id, c.voce_id);
-    return { ...c, qualita: c.qualita !== 'qualsiasi' ? c.qualita : a.qualita, marca: c.marca !== 'qualsiasi' ? c.marca : a.marca };
+    // 1.5 (Nazario, 11/12): detto a voce, se la famiglia ha un preferito per questa cosa va dritto nel giro del suo supermercato
+    const pf = preferitoVoce(req, c.voce_id, c);
+    return { ...c, qualita_detta: c.qualita, qualita: c.qualita !== 'qualsiasi' ? c.qualita : a.qualita, marca: c.marca !== 'qualsiasi' ? c.marca : a.marca, preferito: pf ? { prodotto_id: pf.id, nome: pf.nome } : null };
   });
   return { testo: t, capito };
 });
+// 1.5: il preferito della famiglia per una voce, se quello che si è detto non chiede altro (bio, italiano, una marca diversa)
+function preferitoVoce(req, voceId, c) {
+  if (!req.famiglia || !voceId) return null;
+  const detta = c?.qualita_detta ?? c?.qualita;
+  if (detta && detta !== 'qualsiasi') return null;
+  const pid = preferitoDi(voceId, req); if (!pid) return null;
+  const p = db.prepare('SELECT * FROM prodotti WHERE id = ?').get(pid); if (!p) return null;
+  if (c?.marca && c.marca.startsWith('brand:') && radici(c.marca.slice(6)).join(' ') !== radici(p.marca || '').join(' ')) return null;
+  return p;
+}
+// quante confezioni del preferito: il numero detto («due mozzarelle»), oppure quante ne servono per la quantità capita
+function quantitaPreferito(r, p, quantitaCapita) {
+  if (p.sfuso || !(p.quantita > 0)) return quantitaCapita;
+  const n = r.n != null && !r.misura ? Math.max(1, Math.min(50, Math.round(Number(r.n)))) : Math.max(1, Math.min(50, Math.ceil(quantitaCapita / p.quantita - 1e-6)));
+  return Math.round(n * p.quantita * 1000) / 1000;
+}
 app.post('/api/lista/voce/conferma', async (req) => {
   const righe = Array.isArray(req.body?.righe) ? req.body.righe.slice(0, 40) : [];
   if (!righe.length) throw new Errore('Non c\'è niente da mettere in lista');
+  const esito = []; // 1.5: cosa è successo a ogni cosa detta (per il riepilogo, senza chiedere conferma)
   db.transaction(() => {
     for (const r of righe) {
       let voce_id = r.voce_id ? id(r.voce_id) : null; let detto = null;
@@ -1502,12 +1521,31 @@ app.post('/api/lista/voce/conferma', async (req) => {
         voce_id = c ? c.id : db.prepare('INSERT INTO voci (nome, reparto, unita) VALUES (?, ?, ?)').run(nome[0].toUpperCase() + nome.slice(1), REPARTI.includes(r.nuova?.reparto) ? r.nuova.reparto : 'dispensa', UNITA.includes(r.nuova?.unita) ? r.nuova.unita : 'pz').lastInsertRowid;
       }
       const d = datiRiga({ voce_id, quantita: r.quantita, qualita: r.qualita, marca: r.marca });
+      // 1.5 (Nazario, 11/12): il preferito della famiglia per questa cosa → prodotto già scelto, nel giro del suo supermercato
+      const pf = detto ? null : preferitoVoce(req, voce_id, r);
       const c = db.prepare('SELECT * FROM righe_lista WHERE voce_id = ? AND preso = 0 AND famiglia_id = ?').get(voce_id, req.famiglia.id);
-      if (c) { if (r.detta) db.prepare('UPDATE righe_lista SET quantita = ? WHERE id = ?').run(d.quantita, c.id); if (detto) db.prepare('UPDATE righe_lista SET prodotto_id = ?, scelto = 0 WHERE id = ?').run(detto.id, c.id); continue; }
-      db.prepare('INSERT INTO righe_lista (voce_id, prodotto_id, quantita, qualita, marca, ordine, famiglia_id) VALUES (@voce_id, @p, @quantita, @qualita, @marca, @o, @f)').run({ ...d, p: detto?.id ?? null, o: ordine(req), f: req.famiglia.id });
+      if (c) {
+        if (r.detta) db.prepare('UPDATE righe_lista SET quantita = ? WHERE id = ?').run(pf && !c.prodotto_id ? quantitaPreferito(r, pf, d.quantita) : d.quantita, c.id);
+        if (detto) db.prepare('UPDATE righe_lista SET prodotto_id = ?, scelto = 0 WHERE id = ?').run(detto.id, c.id);
+        else if (pf && !c.prodotto_id) db.prepare('UPDATE righe_lista SET prodotto_id = ?, scelto = 1, libera = 0, catena_libera = NULL, catena_id = ? WHERE id = ?').run(pf.id, catenaDellOfferta(req, pf.id), c.id);
+        esito.push({ riga_id: c.id, nuova: false, preferito: !!(pf && !c.prodotto_id) });
+        continue;
+      }
+      const rid = pf
+        ? db.prepare('INSERT INTO righe_lista (voce_id, prodotto_id, quantita, qualita, marca, ordine, famiglia_id, scelto, catena_id) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)').run(voce_id, pf.id, quantitaPreferito(r, pf, d.quantita), d.qualita, d.marca, ordine(req), req.famiglia.id, catenaDellOfferta(req, pf.id)).lastInsertRowid
+        : db.prepare('INSERT INTO righe_lista (voce_id, prodotto_id, quantita, qualita, marca, ordine, famiglia_id) VALUES (@voce_id, @p, @quantita, @qualita, @marca, @o, @f)').run({ ...d, p: detto?.id ?? null, o: ordine(req), f: req.famiglia.id }).lastInsertRowid;
+      esito.push({ riga_id: Number(rid), nuova: true, preferito: !!pf });
     }
   })();
-  return lista(req);
+  const l = lista(req);
+  // per il riepilogo: nome, quantità e, se già nel giro, il supermercato
+  const perId = new Map(l.map((x) => [x.id, x]));
+  const righeEsito = esito.map((e) => {
+    const x = perId.get(e.riga_id); if (!x) return null;
+    const dove = x.scelto && x.super?.catena ? x.super.catena : null;
+    return { ...e, voce: x.voce, prodotto: x.prodotto_scelto || null, foto: x.foto || '', quantita: x.quantita, unita: x.unita, dove, prezzo: dove ? (x.super?.prezzo ?? null) : null, offerta: !!(dove && x.super?.offerta) };
+  }).filter(Boolean);
+  return { lista: l, esito: righeEsito };
 });
 // ---------- avvisi: un preferito in offerta, in uno dei supermercati della famiglia ----------
 async function avvisaOfferta(p, c, prezzo) {

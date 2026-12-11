@@ -5380,3 +5380,64 @@ body::before {
 .acquisti li.corsia-testa.fatto { color: #6b6b6b; border-bottom-color: #ddd; }
 ul.acquisti.da-spuntare > li.corsia-testa > span { color: #b34700; }
 ul.acquisti.da-spuntare > li.corsia-testa.fatto > span { color: #6b6b6b; }
+
+/* 1.5: riepilogo della lista a voce: cosa è entrato e dove (già nel giro / da assegnare) */
+.titolo-detta {
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 4px;
+  font-size: 18px;
+  color: var(--tenue);
+  display: flex;
+}
+.capito.dette li {
+  align-items: flex-start;
+}
+.capito.dette li div {
+  flex: 1;
+  min-width: 0;
+}
+.capito.dette b {
+  font-size: 20px;
+}
+.foto-detta {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--grigio-caldo);
+}
+.foto-detta.vuota {
+  color: var(--tenue);
+  align-items: center;
+  justify-content: center;
+  display: flex;
+}
+.dove-detta {
+  margin-top: 4px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: var(--verde-tenue);
+  color: var(--verde-testo) !important;
+  font-size: 16px !important;
+  line-height: 1.35;
+  width: fit-content;
+  display: inline-block;
+}
+.dove-detta svg {
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+.dove-detta b {
+  font-size: 16px;
+}
+.dove-detta.da-assegnare {
+  background: var(--grigio-caldo);
+  color: var(--tenue) !important;
+}
+.b.contorno.rosso {
+  color: var(--pomodoro);
+  background: var(--pomodoro-tenue);
+  border-color: var(--pomodoro);
+}

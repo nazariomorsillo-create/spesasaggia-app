@@ -190,12 +190,12 @@ test('lista a voce: capisce cosa e quanto, poi mette in lista; "preso" esce dal 
   assert.equal(per.Carote.quantita, 1.5); assert.equal(per.Carote.unita, 'kg'); assert.ok(per.Carote.voce_id);
   assert.equal(per.Zucchine.qualita, 'bio');
   assert.ok(per['Detersivo per piatti'].nuova); assert.equal(per['Detersivo per piatti'].nuova.reparto, 'casa');
-  const lista = await chiama('POST', '/api/lista/voce/conferma', { righe: r.capito });
+  const lista = (await chiama('POST', '/api/lista/voce/conferma', { righe: r.capito })).lista; // 1.5: risponde { lista, esito }
   assert.equal(lista.length, r.capito.length);
   assert.ok(db.prepare("SELECT id FROM voci WHERE nome = 'Detersivo per piatti'").get());
   // ridetto: non raddoppia, aggiorna la quantità se detta
   const r2 = await chiama('POST', '/api/lista/voce', { testo: 'tre chili di carote' });
-  const l2 = await chiama('POST', '/api/lista/voce/conferma', { righe: r2.capito });
+  const l2 = (await chiama('POST', '/api/lista/voce/conferma', { righe: r2.capito })).lista;
   assert.equal(l2.length, lista.length); assert.equal(l2.find((x) => x.voce === 'Carote').quantita, 3);
   // spuntato come preso: resta in lista ma non entra nel calcolo
   const car = l2.find((x) => x.voce === 'Carote');
@@ -208,7 +208,7 @@ test('lista a voce: capisce cosa e quanto, poi mette in lista; "preso" esce dal 
 
 test('abitudini: italiano scelto per una voce vale anche la volta dopo', async () => {
   await chiama('DELETE', '/api/lista');
-  let l = await chiama('POST', '/api/lista/voce/conferma', { righe: (await chiama('POST', '/api/lista/voce', { testo: 'zucchine' })).capito });
+  let l = (await chiama('POST', '/api/lista/voce/conferma', { righe: (await chiama('POST', '/api/lista/voce', { testo: 'zucchine' })).capito })).lista;
   const z = l.find((x) => x.voce === 'Zucchine'); assert.equal(z.qualita, 'qualsiasi');
   await chiama('PUT', `/api/lista/${z.id}`, { qualita: 'italiano' });
   await chiama('DELETE', '/api/lista');
@@ -306,7 +306,7 @@ test('scontrino fotografato: entra in coda, lo vede solo chi gestisce', async ()
 
 test('lista con le scelte: più economico, bio, italiano con i prezzi; la scelta resta', async () => {
   await chiama('DELETE', '/api/lista');
-  const l = await chiama('POST', '/api/lista/voce/conferma', { righe: (await chiama('POST', '/api/lista/voce', { testo: 'un chilo di zucchine' })).capito });
+  const l = (await chiama('POST', '/api/lista/voce/conferma', { righe: (await chiama('POST', '/api/lista/voce', { testo: 'un chilo di zucchine' })).capito })).lista;
   const z = l.find((x) => x.voce === 'Zucchine');
   assert.ok(z.opzioni.length >= 2, 'almeno due scelte per le zucchine');
   const eco = z.opzioni.find((o) => o.etichette.includes('Più economico'));
@@ -1087,4 +1087,30 @@ test('offerte in arrivo e categorie: un volantino che comincia dopodomani sta in
   assert.ok(arr, 'in arrivo'); assert.equal(arr.prezzo, 0.79); assert.equal(arr.risparmio, 47); assert.equal(arr.categoria, 'frutta');
   assert.ok(!o2.offerte.some((x) => x.prodotto_id === cl && x.prezzo === 0.79), 'non tra quelle di oggi');
   assert.ok(o2.categorieInArrivo.some((c) => c.categoria === 'frutta'));
+});
+
+// 1.5 (Nazario, 11/12): detto a voce, chi ha un preferito va dritto nel giro del suo supermercato; il resto resta da assegnare
+test('lista a voce con i preferiti: il preferito entra già scelto nel giro del suo supermercato, senza chiedere; gli altri da assegnare', async () => {
+  await chiama('DELETE', '/api/lista');
+  const bio = db.prepare("SELECT id FROM prodotti WHERE nome = 'Zucchine italiane bio'").get().id;
+  await chiama('POST', '/api/preferiti', { voce_id: voce('Zucchine'), prodotto_id: bio });
+  const r = await chiama('POST', '/api/lista/voce', { testo: 'zucchine e le carote' });
+  const z = r.capito.find((c) => c.nome === 'Zucchine'); const k = r.capito.find((c) => c.nome === 'Carote');
+  assert.equal(z.preferito?.prodotto_id, bio); assert.equal(k.preferito, null);
+  const c = await chiama('POST', '/api/lista/voce/conferma', { righe: r.capito });
+  const ez = c.esito.find((e) => e.voce === 'Zucchine'); const ek = c.esito.find((e) => e.voce === 'Carote');
+  assert.ok(ez.nuova && ez.preferito && ez.prodotto === 'Zucchine italiane bio' && ez.dove, 'il preferito è nel giro del suo supermercato');
+  assert.ok(ek.nuova && !ek.preferito && !ek.dove, 'senza preferito resta da assegnare');
+  const rz = c.lista.find((x) => x.voce === 'Zucchine'); const rk = c.lista.find((x) => x.voce === 'Carote');
+  assert.equal(rz.prodotto_id, bio); assert.equal(rz.scelto, 1); assert.equal(rk.prodotto_id, null); assert.equal(rk.scelto, 0);
+  // «due zucchine bio» chiede una qualità: il preferito vale lo stesso (è bio), «zucchine estere» no
+  await chiama('DELETE', '/api/lista');
+  const r2 = await chiama('POST', '/api/lista/voce', { testo: 'zucchine bio' });
+  assert.equal(r2.capito[0].preferito, null, 'detta una qualità: niente preferito automatico');
+  // ridetto a voce: la riga non raddoppia e resta sul preferito
+  const r3 = await chiama('POST', '/api/lista/voce', { testo: 'zucchine' });
+  const c3 = await chiama('POST', '/api/lista/voce/conferma', { righe: r3.capito });
+  const c4 = await chiama('POST', '/api/lista/voce/conferma', { righe: r3.capito });
+  assert.equal(c4.lista.filter((x) => x.voce === 'Zucchine').length, 1); assert.equal(c4.esito[0].nuova, false); assert.equal(c3.esito[0].nuova, true);
+  await chiama('POST', '/api/preferiti', { voce_id: voce('Zucchine'), prodotto_id: null });
 });

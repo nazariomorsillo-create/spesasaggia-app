@@ -4,6 +4,14 @@ Nome del progetto nella cartella: giro-spesa.
 
 WS Solution SRL · versione 0.22.0 (01/11/2026)
 
+## Novità della 1.5 — a voce, i preferiti vanno dritti nel giro
+
+- Lista a voce senza conferma (Nazario, 11/12): quello che dici al microfono (o scrivi nel riquadro della voce) entra subito in lista. Se per quella cosa la famiglia ha un **preferito** (★ nella scheda del prodotto), la riga nasce già con quel prodotto, scelta, e finisce nel giro del supermercato dove costa meno tra i tuoi (o del suo marchio): «mozzarella» → la mozzarella preferita di Eurospin nel giro di Eurospin, «salsiccia» → Lidl. Senza preferito resta in lista, da assegnare con «Scegli», come prima.
+- Il preferito non si impone se dici tu qualcos'altro («zucchine bio», «italiane», una marca diversa): in quel caso la riga resta da scegliere con quella richiesta.
+- Quantità a voce con il preferito: «due mozzarelle» = 2 confezioni del preferito; «un chilo di …» = le confezioni che servono.
+- Al posto di «Ho capito così / Metti in lista» c'è il riepilogo «Fatto: è in lista»: ogni cosa con foto, quantità e dove è finita (**Già nel giro** di Eurospin, 1,18 €, il tuo preferito / **In lista, da assegnare**), la X per toglierne una, «Aggiungi altro a voce», «Va bene» e «Annulla: togli quello che ho detto» (le cose che erano già in lista restano).
+- Server: `POST /api/lista/voce` aggiunge `preferito`, `qualita_detta`, `n` e `misura` a ogni cosa capita; `POST /api/lista/voce/conferma` risponde `{ lista, esito }` (prima solo la lista).
+
 ## Novità della 0.47 — volantini a costo quasi zero
 
 - I volantini si leggono con Claude Haiku 5.5 (0,10 $ / 0,50 $ per milione di token, contro 2 $ / 10 $ di Sonnet 5.5): circa 20 volte meno, pochi decimi di centesimo a pagina. Il modello si cambia con CLAUDE_MODELLO_VOLANTINI; per una pagina difficile c'è «Rileggi con il modello più preciso» (CLAUDE_MODELLO, Sonnet).

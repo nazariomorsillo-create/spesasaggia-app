@@ -46,7 +46,7 @@ export default function App() {
   const [versione, setVersione] = useState(0);
   const [avviso, setAvviso] = useState('');
   const [parla, setParla] = useState(false);
-  const [proposte, setProposte] = useState([]);
+  const [esito, setEsito] = useState([]); // 1.5: cosa è entrato in lista con la voce, e dove
   const [attesa, setAttesa] = useState(false);
   const [inBenvenuto, setInBenvenuto] = useState(false);
   useEffect(() => { const f = () => stato.ricarica(); addEventListener('accesso', f); return () => removeEventListener('accesso', f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,25 +85,34 @@ export default function App() {
   useEffect(() => { if (daAccogliere) setInBenvenuto(true); }, [daAccogliere]);
   useEffect(() => { if (!avviso) return undefined; const t = setTimeout(() => setAvviso(''), 5000); return () => clearTimeout(t); }, [avviso]);
 
+  // 1.5 (Nazario, 11/12): detto a voce → in lista subito, senza conferma. Chi ha un preferito va dritto nel giro del suo
+  // supermercato; il resto resta in lista da assegnare. Poi il riepilogo: cosa è finito dove, con la X per togliere.
   const capito = useCallback(async (testo) => {
     setAttesa(true);
     try {
       const r = await api('/api/lista/voce', { metodo: 'POST', corpo: { testo } });
-      setProposte((prima) => {
-        const nuove = r.capito.filter((c) => !prima.some((p) => (c.voce_id ? p.voce_id === c.voce_id : p.nome.toLowerCase() === c.nome.toLowerCase())));
-        return [...prima, ...nuove];
-      });
-      if (!r.capito.length) mic.setErrore(`Ho sentito «${testo}» ma non ho trovato cose da comprare. Riprova dicendo, per esempio: «il latte e due chili di patate».`);
+      if (!r.capito.length) { mic.setErrore(`Ho sentito «${testo}» ma non ho trovato cose da comprare. Riprova dicendo, per esempio: «il latte e due chili di patate».`); return; }
+      const c = await api('/api/lista/voce/conferma', { metodo: 'POST', corpo: { righe: r.capito } });
+      setEsito((prima) => [...prima.filter((x) => !c.esito.some((y) => y.riga_id === x.riga_id)), ...c.esito]);
+      setVersione((v) => v + 1); dispatchEvent(new Event('lista-cambiata'));
     } catch (e) { mic.setErrore(e.message); } finally { setAttesa(false); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const mic = useMicrofono(capito);
-  const apriParla = () => { setProposte([]); setParla(true); mic.avvia(); };
-  const conferma = async (righe) => {
-    await api('/api/lista/voce/conferma', { metodo: 'POST', corpo: { righe } });
-    setAvviso(`Messo in lista: ${righe.map((r) => r.nome).join(', ')}.`);
-    setProposte([]); setParla(false); setVersione((v) => v + 1);
-    location.hash = '#lista';
-    await vaiAScegliere();
+  const apriParla = () => { setEsito([]); setParla(true); mic.avvia(); };
+  const chiudiParla = () => { setParla(false); setEsito([]); location.hash = '#lista'; };
+  // la X nel riepilogo: la riga va via dalla lista
+  const togliDetta = async (e) => {
+    setEsito((prima) => prima.filter((x) => x.riga_id !== e.riga_id));
+    try { await api(`/api/lista/${e.riga_id}`, { metodo: 'DELETE' }); } catch { /* era già andata via */ }
+    setVersione((v) => v + 1); dispatchEvent(new Event('lista-cambiata'));
+  };
+  // «Annulla»: via tutto quello che è entrato con questa dettatura (le cose che erano già in lista restano)
+  const annullaDette = async () => {
+    const nuove = esito.filter((e) => e.nuova); setEsito([]);
+    for (const e of nuove) { try { await api(`/api/lista/${e.riga_id}`, { metodo: 'DELETE' }); } catch { /* già via */ } }
+    setVersione((v) => v + 1); dispatchEvent(new Event('lista-cambiata'));
+    setAvviso(nuove.length ? 'Annullato: tolto quello che avevi detto.' : 'Niente da annullare.');
+    setParla(false); location.hash = '#lista';
   };
 
   const s = stato.dati;
@@ -147,7 +156,7 @@ export default function App() {
       <a href="#offerte" aria-current={sezione === 'offerte' ? 'page' : undefined}><Icona n="offerta" />Offerte{s?.offerte > 0 && <span className="conta" aria-label={`${s.offerte} offerte`}>{s.offerte > 99 ? '99+' : s.offerte}</span>}</a>
       <a href="#altro" aria-current={sezione === 'altro' ? 'page' : undefined}><Icona n="altro" />Altro</a>
     </nav>
-    {parla && <Parla mic={mic} proposte={proposte} setProposte={setProposte} attesa={attesa} onTesto={capito} onChiudi={() => { setParla(false); setProposte([]); }} onFatto={conferma} />}
+    {parla && <Parla mic={mic} esito={esito} attesa={attesa} onTesto={capito} onChiudi={chiudiParla} onTogli={togliDetta} onAnnulla={annullaDette} />}
   </>);
 }
 function Torna({ a, t = 'Indietro' }) {
