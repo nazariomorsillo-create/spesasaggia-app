@@ -105,6 +105,7 @@ export function leggiPezzo(pezzo) {
   let nome = w.slice(i);
   // quantità detta dopo: "patate 2 chili"
   for (let k = 1; k < nome.length && n == null; k++) {
+    if (numeroDi(nome[k]) == null) continue; // 1.6: la quantità dopo comincia con un numero («patate 2 chili»); «tonno in scatola» resta il nome
     const q = (() => { const salva = w; w = nome; const r = quanto(k); w = salva; return r; })();
     if (q.n != null && q.i === nome.length) { n = q.n; m = q.m; nome = nome.slice(0, k); }
   }
@@ -171,25 +172,31 @@ function quantita(voce, n, m, prodotti) {
 export const maiuscola = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // 1.6: una parola che è proprio una cosa della spesa (voce con quel nome, o parola del dizionario), non un aggettivo
-const NON_COSE = /^(pelat|surgelat|sgusciat|grattugiat|fresc|secc|tritat|affumicat|integral|bianc|ross|verd|ner|giall|nostran|italian|biologic|camp|mar|bosc|ort|stagion)$/;
-const PAROLE_DIZIONARIO = new Set(DIZIONARIO.flatMap(([, , p]) => p.split(' ').map(radice)));
+const NON_COSE = /^(pelat|surgelat|sgusciat|grattugiat|fresc|secc|tritat|affumicat|integral|bianc|ross|verd|ner|giall|nostran|italian|biologic|camp|mar|bosc|ort|stagion|macinat|affettat|panat|impanat|fritt|cott|crud|lessat|grigliat)$/;
+const PAROLE_DIZIONARIO = new Set(DIZIONARIO.flatMap(([, , p]) => p.split(' ').flatMap((w) => [w, radice(w)])));
 function cosaDaSola(x, voci, prodotti) {
-  const r = radice(norma(x)); if (!r || NON_COSE.test(r)) return false;
+  const w = norma(x); const r = radice(w);
+  if (!r || w.length < 4 || VUOTE.has(w) || ATTACCO.has(w) || ARTICOLI.has(w) || NON_COSE.test(r)) return false;
   return PAROLE_DIZIONARIO.has(r) || trovaVoce(x, voci, prodotti)?.p === 100;
 }
-// «radicchio di campo cetrioli» (la «e» il telefono a volte non la scrive): in fondo c'è una cosa a sé → sono due cose.
-// Non si stacca dopo «di», «al», «con»…: «pasta al pomodoro», «succo di mela» restano una cosa sola
+// «radicchio di campo cetrioli», «bresaola radicchio di campo» (la «e» il telefono a volte non la scrive): dove comincia
+// un'altra cosa della spesa a sé, sono due cose. Non dopo «di», «al», «con»… («pasta al pomodoro», «succo di mela»)
+// e non dopo le cose che hanno un gusto («yogurt fragola», «succo arancia», «marmellata albicocche» restano una cosa sola)
+const CON_GUSTO = /^(yogurt|gelat|succ|marmellat|confettur|tort|crem|biscott|sorbett|spremut|frullat|te|the|tisan|infus|acet|budin|crostat|merendin|caramell|aroma|sciropp)$/;
 function staccaCoda(nome, voci, prodotti) {
-  const w = nome.split(' ').filter(Boolean); const code = [];
+  const w = nome.split(' ').filter(Boolean); const pezzi = []; let cur = [];
   const conosciuta = (x) => cosaDaSola(x, voci, prodotti) || !!indovina(x) || (trovaVoce(x, voci, prodotti)?.p || 0) >= 85;
-  while (w.length >= 2) {
-    const ult = w[w.length - 1]; const prima = w[w.length - 2];
-    if (VUOTE.has(prima) || ATTACCO.has(prima) || ARTICOLI.has(prima)) break;
-    if (!cosaDaSola(ult, voci, prodotti) || !conosciuta(w[0])) break;
-    if (trovaVoce(w.join(' '), voci, prodotti)?.p === 100) break; // il nome intero è una voce: resta una cosa sola
-    code.unshift(w.pop());
+  for (let i = 0; i < w.length; i++) {
+    const prima = cur[cur.length - 1];
+    const stacca = cur.length > 0 && !VUOTE.has(prima) && !ATTACCO.has(prima) && !ARTICOLI.has(prima) && !CON_GUSTO.test(radice(prima))
+      && cosaDaSola(w[i], voci, prodotti) && conosciuta(cur[0])
+      && trovaVoce([...cur, ...w.slice(i)].join(' '), voci, prodotti)?.p !== 100 // il nome intero è una voce: resta una cosa sola
+      && trovaVoce([...cur, w[i]].join(' '), voci, prodotti)?.p !== 100;
+    if (stacca) { pezzi.push(cur.join(' ')); cur = []; }
+    cur.push(w[i]);
   }
-  return code.length ? [w.join(' '), ...code] : [nome];
+  pezzi.push(cur.join(' '));
+  return pezzi;
 }
 
 // Dal testo dettato alle proposte da confermare

@@ -1130,5 +1130,8 @@ test('1.6 voce: «noci» non diventa «Noci sgusciate» (salvo preferito); «rad
     r = await chiama('POST', '/api/lista/voce', { testo });
     assert.deepEqual(r.capito.map((c) => c.nome.toLowerCase()), ['radicchio di campo', 'cetrioli'], testo);
   }
-  for (const testo of ['pasta al pomodoro', 'succo di mela', 'pomodori ciliegini']) assert.equal((await chiama('POST', '/api/lista/voce', { testo })).capito.length, 1, testo);
+  r = await chiama('POST', '/api/lista/voce', { testo: 'bresaola radicchio di campo' });
+  assert.deepEqual(r.capito.map((c) => c.nome.toLowerCase()), ['bresaola', 'radicchio di campo']);
+  r = await chiama('POST', '/api/lista/voce', { testo: 'tonno in scatola' }); assert.equal(r.capito[0].nome, 'Tonno in scatola');
+  for (const testo of ['pasta al pomodoro', 'succo di mela', 'pomodori ciliegini', 'yogurt fragola', 'carne macinata', 'detersivo per piatti']) assert.equal((await chiama('POST', '/api/lista/voce', { testo })).capito.length, 1, testo);
 });

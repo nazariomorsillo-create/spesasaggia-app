@@ -6,7 +6,7 @@ WS Solution SRL · versione 0.22.0 (01/11/2026)
 
 ## Novità della 1.6 — voce più affidabile
 
-- «radicchio di campo cetrioli» (quando il telefono non scrive la «e») sono due cose: se in fondo c'è una cosa della spesa a sé, si stacca. Non dopo «di», «al», «con»: «pasta al pomodoro», «succo di mela», «pomodori ciliegini» restano una cosa sola.
+- «radicchio di campo cetrioli», «bresaola radicchio di campo» (quando il telefono non scrive la «e») sono due cose: dove comincia un'altra cosa della spesa a sé, si stacca. Non dopo «di», «al», «con» né dopo le cose con un gusto: «pasta al pomodoro», «succo di mela», «yogurt fragola», «carne macinata», «pomodori ciliegini» restano una cosa sola. «tonno in scatola» non perde più «scatola».
 - Detto «noci» non diventa più «Noci sgusciate» (né «latte» → «Latte UHT parzialmente scremato»): come quando si scrive, vale la voce con quel nome, altrimenti nasce quella generica da scegliere al supermercato. Una voce più precisa vale solo se lì la famiglia ha un preferito.
 - Microfono ritoccato subito dopo una dettatura: se il telefono rifiuta il primo avvio (il microfono di prima non è ancora libero) l'app riprova da sola fino a 5 volte, senza mostrare errori.
 - Nel riepilogo «Fatto: è in lista» c'è «Ho sentito: «…»», il testo capito dal telefono.
