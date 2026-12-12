@@ -180,7 +180,7 @@ function Lista({ stato, versione, onParla }) {
   const lista = useDati('/api/lista');
   const [err, setErr] = useState(''); const [inModulo, setInModulo] = useState(false); // il modulo «nuovo prodotto» occupa la pagina da solo
   useEffect(() => { if (versione) lista.ricarica(); }, [versione]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fai = async (p) => { setErr(''); try { lista.setDati(await p); dispatchEvent(new Event('conta-offerte')); } catch (e) { setErr(e.message); } };
+  const fai = async (p) => { setErr(''); try { const d = await p; lista.setDati(Array.isArray(d) ? d : d?.lista || []); dispatchEvent(new Event('conta-offerte')); } catch (e) { setErr(e.message); } };
   const [avvisoLista, setAvvisoLista] = useState('');
   useEffect(() => { if (!avvisoLista) return undefined; const t = setTimeout(() => setAvvisoLista(''), 3500); return () => clearTimeout(t); }, [avvisoLista]);
   useEffect(() => { const f = () => lista.ricarica(); addEventListener('lista-cambiata', f); return () => removeEventListener('lista-cambiata', f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -335,7 +335,9 @@ const QUALITA_DI = { economico: 'qualsiasi', italiano: 'italiano', bio: 'bio' };
 async function perTesto(testo, extra = {}, esatto = false) {
   const r = await api('/api/lista/voce', { metodo: 'POST', corpo: { testo, esatto } });
   if (!r.capito.length) throw new Error(`Non ho capito cosa mettere in lista con «${testo}»`);
-  const l = await api('/api/lista/voce/conferma', { metodo: 'POST', corpo: { righe: r.capito.map((c) => ({ ...c, ...extra })) } });
+  // 1.6: dalla 1.5 la conferma risponde { lista, esito }: qui serve la lista (era il blocco «x.filter is not a function»)
+  const c = await api('/api/lista/voce/conferma', { metodo: 'POST', corpo: { righe: r.capito.map((x) => ({ ...x, ...extra })) } });
+  const l = Array.isArray(c) ? c : c.lista;
   l.capito = r.capito.map((c) => c.nome); // 0.81: per dire «era già in lista» se non nasce una riga nuova
   return l;
 }
