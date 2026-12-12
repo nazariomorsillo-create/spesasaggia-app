@@ -4,6 +4,10 @@ Nome del progetto nella cartella: giro-spesa.
 
 WS Solution SRL · versione 0.22.0 (01/11/2026)
 
+## Novità della 1.9
+
+- Pagina della lista (Nazario, 12/12): il microfono viene prima della casella per scrivere, più grande e con il bordo arancione, e spiega meglio cosa fa («di' tutto di fila, anche più cose… le metto in lista io; i tuoi preferiti vanno dritti nel giro del loro supermercato»). La casella diventa «Oppure scrivi: latte, pane…». Mentre scrivi il riquadro del microfono si nasconde, così i risultati restano in vista.
+
 ## Novità della 1.8
 
 - Vocabolario della spesa precaricato (server/vocabolario.js, circa 500 cose: frutta, verdura, latticini, salumi, carne, pesce, dispensa, surgelati, bevande, casa): la lista a voce capisce dove finisce una cosa e comincia l'altra anche senza «e» né virgole («finocchi pomodori», «petto di pollo zucchine», «carta igienica detersivo lavatrice»), e tiene intere le cose di più parole. Anche i nomi delle voci che hanno prodotti contano. Una voce nuova prende reparto e unità dal vocabolario («finocchi» → frutta e verdura, a peso).

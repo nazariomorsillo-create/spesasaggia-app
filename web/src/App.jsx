@@ -225,16 +225,19 @@ function Lista({ stato, versione, onParla }) {
   return (<>
     <div className="intesta">
       <h1>La tua lista</h1>
-      {lista.dati && <p>{!tutte.length ? 'È vuota: scrivi qui sotto cosa ti serve.' : da.length ? (da.length === 1 ? '1 cosa da prendere' : `${da.length} cose da prendere`) : presi.length ? 'Hai preso tutto.' : ''}{daScegliere.length ? `, ${daScegliere.length} da scegliere` : ''}</p>}
+      {lista.dati && <p>{!tutte.length ? 'È vuota: di\' o scrivi qui sotto cosa ti serve.' : da.length ? (da.length === 1 ? '1 cosa da prendere' : `${da.length} cose da prendere`) : presi.length ? 'Hai preso tutto.' : ''}{daScegliere.length ? `, ${daScegliere.length} da scegliere` : ''}</p>}
     </div>
     <InvitoInSospeso onFatto={() => lista.ricarica()} />
     <Avvisi versione={versione} />
-    <Ricerca onAggiungi={(p) => fai(p)} onAvviso={setAvvisoLista} onModulo={setInModulo} inMezzo={<>
+    {/* 1.9 (Nazario, 12/12): il microfono prima della casella per scrivere, più grande e spiegato meglio */}
+    <Ricerca onAggiungi={(p) => fai(p)} onAvviso={setAvvisoLista} onModulo={setInModulo} sopra={
+      <button type="button" className="parla-riga parla-grande" onClick={onParla}>
+        <span className="microfono medio" aria-hidden="true"><Icona n="microfono" d={40} /></span>
+        <span><b>Parla: di' cosa ti serve</b>
+          <span>Tocca il microfono e di' tutto di fila, anche più cose: <i>«il latte, due chili di patate e le zucchine»</i>.</span>
+          <span className="parla-perche"><Icona n="spunta" d={18} /> Le metto in lista io; i tuoi preferiti vanno dritti nel giro del loro supermercato.</span></span>
+      </button>} inMezzo={<>
       {avvisoLista && <div className="ok" role="status">{avvisoLista}</div>}
-      <button type="button" className="parla-riga" onClick={onParla}>
-        <span className="microfono medio" aria-hidden="true"><Icona n="microfono" d={34} /></span>
-        <span><b>Oppure parla</b><span>Tocca e di' cosa ti serve: «il latte e due chili di patate»</span></span>
-      </button>
       {stato.offerte > 0 && <a className="parla-riga offerte-riga" href="#offerte">
         <span className="tondo-offerte" aria-hidden="true"><Icona n="offerta" d={32} /></span>
         <span><b>Oppure parti dalle offerte</b><span>{stato.offerte === 1 ? '1 prodotto in offerta oggi' : `${stato.offerte} prodotti in offerta oggi`} nei tuoi supermercati, reparto per reparto</span></span>
@@ -375,7 +378,7 @@ function RigaSuggerita({ x, attesa, prendi }) {
     <a className="sug-scheda" href={`#prodotto/${x.prodotto_id}`}>{!formato || !g ? 'Completa la scheda' : 'Apri la scheda'}</a>
   </>;
 }
-function Ricerca({ onAggiungi, onAvviso, onModulo, inMezzo = null }) {
+function Ricerca({ onAggiungi, onAvviso, onModulo, inMezzo = null, sopra = null }) {
   const [q, setQ] = useState(''); const [sug, setSug] = useState(null); const [err, setErr] = useState(''); const [attesa, setAttesa] = useState(false);
   const [scansione, setScansione] = useState(null); const [manoCodice, setManoCodice] = useState(false); const [codiceMano, setCodiceMano] = useState('');
   const [quanti, setQuanti] = useState(null); // prodotto toccato: prima si chiede quanto ne serve
@@ -436,8 +439,9 @@ function Ricerca({ onAggiungi, onAvviso, onModulo, inMezzo = null }) {
   const copre = !stessaParola && inizia;
   const mettiGenerico = !esatta && q.trim().length >= 2 && <li className={copre ? '' : 'metti-prima'}><button type="button" className="metti" onClick={() => fatto(() => perTesto(q.trim(), {}, true))}><span className="testo"><span className="bolla-libera">Scegli al supermercato</span><b>Metti in lista «{q.trim()}»</b><span>{copre ? 'e scegli dopo quale prendere' : 'proprio questo, non quelli qui sotto: lo scegli al supermercato'}</span></span><span className="piu" aria-hidden="true">+</span></button></li>;
   return <div className="colonna">
+    {!q && sopra}
     <form className="cerca" ref={casella} onSubmit={(e) => { e.preventDefault(); if (q.trim()) fatto(() => perTesto(q.trim(), {}, true)); }}>
-      <label className="campo-cerca cerca-grande"><Icona n="cerca" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Scrivi cosa ti serve: latte, pane…" aria-label="Scrivi cosa ti serve" autoComplete="off" enterKeyHint="search" />
+      <label className="campo-cerca cerca-grande"><Icona n="cerca" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={sopra ? 'Oppure scrivi: latte, pane…' : 'Scrivi cosa ti serve: latte, pane…'} aria-label="Scrivi cosa ti serve" autoComplete="off" enterKeyHint="search" />
         {q && <button type="button" className="cancella" aria-label="Cancella" onClick={pulisci}><Icona n="chiudi" d={22} /></button>}</label>
     </form>
     {q.trim().length >= 2 && <ul className="suggeriti" aria-label="Prodotti trovati">
