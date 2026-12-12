@@ -183,6 +183,9 @@ function cosaDaSola(x, voci, prodotti) {
 // un'altra cosa della spesa a sé, sono due cose. Non dopo «di», «al», «con»… («pasta al pomodoro», «succo di mela»)
 // e non dopo le cose che hanno un gusto («yogurt fragola», «succo arancia», «marmellata albicocche» restano una cosa sola)
 const CON_GUSTO = /^(yogurt|gelat|succ|marmellat|confettur|tort|crem|biscott|sorbett|spremut|frullat|te|the|tisan|infus|acet|budin|crostat|merendin|caramell|aroma|sciropp)$/;
+// 1.6: una voce con quel nome conta come «una cosa sola» solo se ha dei prodotti: le voci nate da un errore di ascolto
+// («Bresaola radicchio di campo», senza prodotti) non bloccano la divisione
+const vocaConProdotti = (nome, voci, prodotti) => { const t = trovaVoce(nome, voci, prodotti); return t?.p === 100 && prodotti.some((p) => p.voce_id === t.voce.id); };
 function staccaCoda(nome, voci, prodotti) {
   const w = nome.split(' ').filter(Boolean); const pezzi = []; let cur = [];
   const conosciuta = (x) => cosaDaSola(x, voci, prodotti) || !!indovina(x) || (trovaVoce(x, voci, prodotti)?.p || 0) >= 85;
@@ -190,8 +193,8 @@ function staccaCoda(nome, voci, prodotti) {
     const prima = cur[cur.length - 1];
     const stacca = cur.length > 0 && !VUOTE.has(prima) && !ATTACCO.has(prima) && !ARTICOLI.has(prima) && !CON_GUSTO.test(radice(prima))
       && cosaDaSola(w[i], voci, prodotti) && conosciuta(cur[0])
-      && trovaVoce([...cur, ...w.slice(i)].join(' '), voci, prodotti)?.p !== 100 // il nome intero è una voce: resta una cosa sola
-      && trovaVoce([...cur, w[i]].join(' '), voci, prodotti)?.p !== 100;
+      && !vocaConProdotti([...cur, ...w.slice(i)].join(' '), voci, prodotti) // il nome intero è una voce vera: resta una cosa sola
+      && !vocaConProdotti([...cur, w[i]].join(' '), voci, prodotti);
     if (stacca) { pezzi.push(cur.join(' ')); cur = []; }
     cur.push(w[i]);
   }
@@ -212,7 +215,7 @@ export function capisci(testo, voci, prodotti, { esatto = false, nonPiuSpecifica
     const nota = (x) => (trovaVoce(x, voci, prodotti)?.p || 0) >= 85;
     if ((!intero || intero.p < 85) && parole.length > 1 && (parole.every(nota) || (parole.length >= 3 && parole.every((x) => nota(x) || indovina(x))))) {
       parole.forEach((x, k) => pezzi.push({ ...l, nome: x, n: k === 0 ? l.n : null, m: k === 0 ? l.m : null, detto: x }));
-    } else if (!intero || intero.p < 100) {
+    } else if (!intero || intero.p < 100 || !prodotti.some((p) => p.voce_id === intero.voce.id)) {
       staccaCoda(l.nome, voci, prodotti).forEach((x, k) => pezzi.push({ ...l, nome: x, n: k === 0 ? l.n : null, m: k === 0 ? l.m : null, detto: k === 0 && x === l.nome ? pezzo : x }));
     } else pezzi.push({ ...l, detto: pezzo });
   }

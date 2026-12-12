@@ -29,6 +29,21 @@ function unisci(risultati) {
   return pezzi.join(' ');
 }
 
+// 1.6 (Nazario, 12/12, iPhone): il riconoscimento di prima si spegne con calma. Se il nuovo parte prima che il vecchio
+// sia spento davvero, l'iPhone non gli passa l'audio: «Registrazione in corso» ma non sente niente. Qui si ricorda il
+// vecchio e il nuovo aspetta che sia spento (al massimo 2,5 secondi)
+let vecchio = null;
+const SPEGNIMENTO_MS = 2500;
+function spegni(r, consegna) {
+  if (!r) return;
+  const v = { r, finito: false, dal: Date.now() }; vecchio = v;
+  r.onresult = null; r.onerror = null; r.onstart = null; r.onaudiostart = null; r.onspeechstart = null;
+  r.onend = () => { v.finito = true; };
+  try { if (consegna) r.stop(); else r.abort(); } catch { v.finito = true; }
+  setTimeout(() => { if (!v.finito) { try { r.abort(); } catch { /* già fermo */ } } }, 1200);
+}
+const vecchioAcceso = () => vecchio && !vecchio.finito && Date.now() - vecchio.dal < SPEGNIMENTO_MS;
+
 // un tentativo appena partito che si chiude senza aver sentito niente
 const falsoAvvio = (s) => !s.testo() && !s.ultimo && Date.now() - s.tentativoDal < SUBITO_MS;
 
@@ -43,7 +58,7 @@ export function useMicrofono(onTesto) {
   const chiudi = useCallback((consegna = true) => {
     const s = sess.current; if (!s || s.chiusa) return;
     s.chiusa = true; clearInterval(s.orologio);
-    try { s.r?.abort(); } catch { /* già fermo */ }
+    spegni(s.r, consegna); // 1.6: spegnimento con calma, e il prossimo avvio aspetta che sia finito
     sess.current = null; setFase('spento'); setParziale(''); setSecondi(0);
     if (!consegna) return;
     const t = s.testo();
@@ -51,6 +66,9 @@ export function useMicrofono(onTesto) {
   }, []);
 
   const parti = useCallback((s) => {
+    if (s.chiusa) return;
+    // 1.6: il microfono di prima non è ancora spento: aspetto un attimo (si vede «Aspetta, tra un attimo puoi parlare»)
+    if (vecchioAcceso()) { setTimeout(() => { try { parti(s); } catch { chiudi(true); } }, 120); return; }
     const r = new Riconoscimento(); s.r = r; s.tentativoDal = Date.now();
     r.lang = 'it-IT'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
     const pronto = () => { if (s.chiusa) return; if (!s.partito) { s.partito = true; s.ascoltoDal = Date.now(); } setFase('ascolto'); };
@@ -81,7 +99,9 @@ export function useMicrofono(onTesto) {
       if (s.errore) { chiudi(true); return; }
       const t = s.testo(); const ora = Date.now();
       // 1.6: falso avvio (subito chiuso senza sentire niente): si riprova da solo, con un attimo di pausa in più ogni volta
-      if (falsoAvvio(s) && s.falsi < TENTATIVI && ora - s.inizio < AVVIO_MS) {
+      // 1.6: su iPhone anche «partito ma non ha sentito proprio niente» (nessun suono di voce) nei primi secondi è un falso avvio
+      const muto = IPHONE && !t && !s.ultimo && ora - s.tentativoDal < 6000;
+      if ((falsoAvvio(s) || muto) && s.falsi < TENTATIVI && ora - s.inizio < NIENTE_MS) {
         s.falsi += 1; s.partito = false; setFase('avvio');
         setTimeout(() => { if (s.chiusa) return; try { parti(s); } catch { chiudi(true); } }, 250 * s.falsi);
         return;

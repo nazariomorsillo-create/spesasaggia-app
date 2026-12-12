@@ -4,6 +4,11 @@ Nome del progetto nella cartella: giro-spesa.
 
 WS Solution SRL · versione 0.22.0 (01/11/2026)
 
+## Novità della 1.7 — il microfono la seconda volta
+
+- iPhone (Nazario, 12/12): ritoccato il microfono dopo una dettatura, si apriva «Microfono spento» e chiedeva di scrivere. Il riconoscimento di prima si spegneva ancora mentre partiva il nuovo, e l'iPhone non passava l'audio al nuovo. Ora il vecchio si spegne con calma (stop) e il nuovo aspetta che sia spento (al massimo 2,5 secondi, intanto «Aspetta, tra un attimo puoi parlare»); se parte ma non sente proprio niente nei primi secondi, riprova da solo.
+- Le voci nate da un errore di ascolto (es. «Bresaola radicchio di campo», senza prodotti) non impediscono più di dividere la frase in due cose.
+
 ## Novità della 1.6 — voce più affidabile
 
 - «radicchio di campo cetrioli», «bresaola radicchio di campo» (quando il telefono non scrive la «e») sono due cose: dove comincia un'altra cosa della spesa a sé, si stacca. Non dopo «di», «al», «con» né dopo le cose con un gusto: «pasta al pomodoro», «succo di mela», «yogurt fragola», «carne macinata», «pomodori ciliegini» restano una cosa sola. «tonno in scatola» non perde più «scatola».
