@@ -1,6 +1,8 @@
 // Lista a voce: dal parlato ("due chili di patate, il latte e tre pacchi di pasta") alle righe della lista.
 // La voce la trascrive il telefono (dettatura del browser): qui arriva solo il testo, che si interpreta senza servizi esterni.
 
+import { cosaQui, indiceDi, repartoDi, tronco, togli } from './vocabolario.js';
+
 const NUMERI = { un: 1, uno: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, undici: 11, dodici: 12,
   tredici: 13, quattordici: 14, quindici: 15, sedici: 16, diciotto: 18, venti: 20, trenta: 30, quaranta: 40, cinquanta: 50, cento: 100,
   duecento: 200, duecentocinquanta: 250, trecento: 300, quattrocento: 400, cinquecento: 500, settecento: 700, ottocento: 800, mezzo: 0.5, mezza: 0.5, qualche: 2 };
@@ -49,7 +51,7 @@ export function indovina(nome) {
   const cerca = (x, voci) => voci.find(([, , parole]) => parole.split(' ').some((w) => { const p = radice(w); return x === p || x === w || (p.length >= 4 && x.startsWith(p)); }));
   const forte = r.map((x) => cerca(x, DIZIONARIO.slice(0, 2))).find(Boolean);
   const e = forte || r.map((x) => cerca(x, DIZIONARIO)).find(Boolean);
-  if (!e) return null;
+  if (!e) return repartoDi(nome); // 1.8: il vocabolario precaricato («finocchi» → frutta e verdura, a peso)
   // casa e igiene: i liquidi si confrontano al litro (ammorbidente, candeggina, bagnoschiuma…)
   if (e[0] === 'casa' && /ammorbid|candeggin|liquid|sgrassat|detergent|bagnoschium|shampo|collutori|ammoniac|alcol|igienizzant|anticalcar|brillantant/.test(String(nome).toLowerCase())) return { reparto: 'casa', unita: 'l' };
   return { reparto: e[0], unita: e[1] };
@@ -181,24 +183,28 @@ function cosaDaSola(x, voci, prodotti) {
   if (!r || w.length < 4 || VUOTE.has(w) || ATTACCO.has(w) || ARTICOLI.has(w) || NON_COSE.test(r)) return false;
   return PAROLE_DIZIONARIO.has(r) || trovaVoce(x, voci, prodotti)?.p === 100;
 }
-// «radicchio di campo cetrioli», «bresaola radicchio di campo» (la «e» il telefono a volte non la scrive): dove comincia
-// un'altra cosa della spesa a sé, sono due cose. Non dopo «di», «al», «con»… («pasta al pomodoro», «succo di mela»)
-// e non dopo le cose che hanno un gusto («yogurt fragola», «succo arancia», «marmellata albicocche» restano una cosa sola)
-const CON_GUSTO = /^(yogurt|gelat|succ|marmellat|confettur|tort|crem|biscott|sorbett|spremut|frullat|te|the|tisan|infus|acet|budin|crostat|merendin|caramell|aroma|sciropp)$/;
+// «radicchio di campo cetrioli», «finocchi pomodori» (la «e» il telefono a volte non la scrive): dove comincia un'altra
+// cosa della spesa (1.8: dal vocabolario precaricato, vedi vocabolario.js, e dai nomi delle voci con prodotti) sono due cose.
+// Le cose di più parole restano intere («carne macinata», «radicchio di campo»). Non si stacca dopo «di», «al», «con»
+// («pasta al pomodoro», «succo di mela») né dopo le cose che hanno un gusto o un tipo («yogurt fragola», «formaggio grana»)
+const CON_GUSTO = /^(yogurt|gelat|succ|marmellat|confettur|tort|crem|biscott|sorbett|spremut|frullat|te|the|tisan|infus|acet|budin|crostat|merendin|caramell|arom|sciropp|formagg|carn|pesc|frutt|verdur|salum|insalat|sugh|sug|pizz|piadin|panin)$/;
 // 1.6: una voce con quel nome conta come «una cosa sola» solo se ha dei prodotti: le voci nate da un errore di ascolto
 // («Bresaola radicchio di campo», senza prodotti) non bloccano la divisione
 const vocaConProdotti = (nome, voci, prodotti) => { const t = trovaVoce(nome, voci, prodotti); return t?.p === 100 && prodotti.some((p) => p.voce_id === t.voce.id); };
-function staccaCoda(nome, voci, prodotti) {
-  const w = nome.split(' ').filter(Boolean); const pezzi = []; let cur = [];
+function staccaCoda(nome, voci, prodotti, extra = null) {
+  const w = nome.split(' ').filter(Boolean); const pezzi = []; let cur = []; let curNoto = false;
   const conosciuta = (x) => cosaDaSola(x, voci, prodotti) || !!indovina(x) || (trovaVoce(x, voci, prodotti)?.p || 0) >= 85;
-  for (let i = 0; i < w.length; i++) {
+  let i = 0;
+  while (i < w.length) {
+    let L = cosaQui(w, i, extra);
+    if (!L && cosaDaSola(w[i], voci, prodotti)) L = 1;
+    if (L && NON_COSE.test(radice(norma(w[i])))) L = 0; // un aggettivo («surgelati», «macinata») non comincia una cosa nuova
     const prima = cur[cur.length - 1];
-    const stacca = cur.length > 0 && !VUOTE.has(prima) && !ATTACCO.has(prima) && !ARTICOLI.has(prima) && !CON_GUSTO.test(radice(prima))
-      && cosaDaSola(w[i], voci, prodotti) && conosciuta(cur[0])
-      && !vocaConProdotti([...cur, ...w.slice(i)].join(' '), voci, prodotti) // il nome intero è una voce vera: resta una cosa sola
-      && !vocaConProdotti([...cur, w[i]].join(' '), voci, prodotti);
+    const stacca = L > 0 && cur.length > 0 && !VUOTE.has(prima) && !ATTACCO.has(prima) && !ARTICOLI.has(prima) && !CON_GUSTO.test(tronco(togli(prima)))
+      && (curNoto || conosciuta(cur[0])) && !vocaConProdotti([...cur, ...w.slice(i)].join(' '), voci, prodotti); // il nome intero è una voce vera: resta una cosa sola
     if (stacca) { pezzi.push(cur.join(' ')); cur = []; }
-    cur.push(w[i]);
+    if (!cur.length) curNoto = L > 0; // la cosa comincia con una parola (o più) del vocabolario
+    if (L) { cur.push(...w.slice(i, i + L)); i += L; } else { cur.push(w[i]); i += 1; }
   }
   pezzi.push(cur.join(' '));
   return pezzi;
@@ -208,6 +214,9 @@ function staccaCoda(nome, voci, prodotti) {
 // nonPiuSpecifica/ammesse (1.6): vedi trovaVoce
 export function capisci(testo, voci, prodotti, { esatto = false, nonPiuSpecifica = false, ammesse = null } = {}) {
   const capito = []; const pezzi = [];
+  // 1.8: anche i nomi delle voci che hanno prodotti sono «cose della spesa» per dividere la frase
+  const conProdotti = new Set(prodotti.map((p) => p.voce_id));
+  const extra = indiceDi(voci.filter((v) => conProdotti.has(v.id)).map((v) => v.nome));
   for (const pezzo of dividi(testo)) {
     const l = leggiPezzo(pezzo);
     if (!l.nome) continue;
@@ -215,10 +224,13 @@ export function capisci(testo, voci, prodotti, { esatto = false, nonPiuSpecifica
     const parole = l.nome.split(' ').filter((x) => !VUOTE.has(x));
     const intero = trovaVoce(l.nome, voci, prodotti);
     const nota = (x) => (trovaVoce(x, voci, prodotti)?.p || 0) >= 85;
-    if ((!intero || intero.p < 85) && parole.length > 1 && (parole.every(nota) || (parole.length >= 3 && parole.every((x) => nota(x) || indovina(x))))) {
+    const vera = intero && intero.p === 100 && prodotti.some((p) => p.voce_id === intero.voce.id);
+    // 1.8: prima il vocabolario (sa che «carta igienica» è una cosa sola), poi la regola vecchia parola per parola
+    const segmenti = vera ? [l.nome] : staccaCoda(l.nome, voci, prodotti, extra);
+    if (segmenti.length > 1) {
+      segmenti.forEach((x, k) => pezzi.push({ ...l, nome: x, n: k === 0 ? l.n : null, m: k === 0 ? l.m : null, detto: x }));
+    } else if ((!intero || intero.p < 85) && parole.length > 1 && (parole.every(nota) || (parole.length >= 3 && parole.every((x) => nota(x) || indovina(x))))) {
       parole.forEach((x, k) => pezzi.push({ ...l, nome: x, n: k === 0 ? l.n : null, m: k === 0 ? l.m : null, detto: x }));
-    } else if (!intero || intero.p < 100 || !prodotti.some((p) => p.voce_id === intero.voce.id)) {
-      staccaCoda(l.nome, voci, prodotti).forEach((x, k) => pezzi.push({ ...l, nome: x, n: k === 0 ? l.n : null, m: k === 0 ? l.m : null, detto: k === 0 && x === l.nome ? pezzo : x }));
     } else pezzi.push({ ...l, detto: pezzo });
   }
   for (const l of pezzi) {

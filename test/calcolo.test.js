@@ -1136,6 +1136,12 @@ test('1.6 voce: «noci» non diventa «Noci sgusciate» (salvo preferito); «rad
   db.prepare("INSERT INTO voci (nome, reparto, unita) VALUES ('Alice', 'dispensa', 'kg')").run(); // scritta male, senza prodotti
   r = await chiama('POST', '/api/lista/voce', { testo: 'Alici noci cetrioli' });
   assert.deepEqual(r.capito.map((c) => c.nome.toLowerCase()), ['alici', 'noci', 'cetrioli']);
+  // 1.8: vocabolario precaricato
+  for (const [testo, atteso] of [['finocchi pomodori', ['finocchi', 'pomodori']], ['carta igienica detersivo lavatrice', ['carta igienica', 'detersivo lavatrice']], ['petto di pollo zucchine', ['petto di pollo', 'zucchine']]]) {
+    r = await chiama('POST', '/api/lista/voce', { testo });
+    assert.deepEqual(r.capito.map((c) => c.nome.toLowerCase()), atteso, testo);
+  }
+  assert.equal((await chiama('POST', '/api/lista/voce', { testo: 'finocchi' })).capito[0].nuova?.reparto, 'ortofrutta', 'una voce nuova prende il reparto dal vocabolario');
   r = await chiama('POST', '/api/lista/voce', { testo: 'tonno in scatola' }); assert.equal(r.capito[0].nome, 'Tonno in scatola');
   for (const testo of ['pasta al pomodoro', 'succo di mela', 'pomodori ciliegini', 'yogurt fragola', 'carne macinata', 'detersivo per piatti']) assert.equal((await chiama('POST', '/api/lista/voce', { testo })).capito.length, 1, testo);
 });
