@@ -113,6 +113,11 @@ export function leggiPezzo(pezzo) {
   return { n, m, qualita, nome: nome.join(' ').replace(/' /g, "'") };
 }
 
+// 1.6: la voce dice di più di quello che si è detto («noci» → «Noci sgusciate», «latte» → «Latte UHT parzialmente scremato»)
+export function piuSpecifica(nomeDetto, nomeVoce) {
+  const a = radici(nomeDetto); const b = radici(nomeVoce);
+  return a.length > 0 && b.length > a.length && a.every((x) => b.includes(x));
+}
 function punteggio(nomeDetto, nomeVoce) {
   const a = radici(nomeDetto); const b = radici(nomeVoce);
   if (!a.length || !b.length) return 0;
@@ -130,9 +135,15 @@ export const CATEGORIE_GENERICHE = new Set(['carni', 'carne', 'formaggi', 'salum
 export const generica = (nome) => CATEGORIE_GENERICHE.has(String(nome || '').trim().toLowerCase());
 // 0.95 (Nazario, 10/11): «esatto» = la persona ha scritto proprio quel nome («riso»): vale solo la voce con lo stesso nome,
 // non una più specifica («Riso nerone»). Se non c'è, nasce la voce generica e si sceglie al supermercato.
-export function trovaVoce(nome, voci, prodotti, { esatto = false } = {}) {
+// 1.6 (Nazario, 12/12): a voce vale la stessa regola: detto «noci» non diventa «Noci sgusciate» (si sceglie al supermercato),
+// tranne se per quella voce più precisa la famiglia ha un preferito (ammesse)
+export function trovaVoce(nome, voci, prodotti, { esatto = false, nonPiuSpecifica = false, ammesse = null } = {}) {
   let meglio = null;
-  for (const v of voci) { const p = punteggio(nome, v.nome); if (p && (!esatto || p === 100) && !(p < 100 && generica(v.nome)) && (!meglio || p > meglio.p)) meglio = { v, p }; }
+  for (const v of voci) {
+    const p = punteggio(nome, v.nome);
+    if (p && p < 100 && nonPiuSpecifica && !ammesse?.has(v.id) && piuSpecifica(nome, v.nome)) continue;
+    if (p && (!esatto || p === 100) && !(p < 100 && generica(v.nome)) && (!meglio || p > meglio.p)) meglio = { v, p };
+  }
   if (meglio && meglio.p >= 70) return { voce: meglio.v, marca: 'qualsiasi', p: meglio.p };
   for (const p of prodotti) {
     const v = voci.find((x) => x.id === p.voce_id); if (!v) continue;
@@ -159,8 +170,31 @@ function quantita(voce, n, m, prodotti) {
 }
 export const maiuscola = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+// 1.6: una parola che è proprio una cosa della spesa (voce con quel nome, o parola del dizionario), non un aggettivo
+const NON_COSE = /^(pelat|surgelat|sgusciat|grattugiat|fresc|secc|tritat|affumicat|integral|bianc|ross|verd|ner|giall|nostran|italian|biologic|camp|mar|bosc|ort|stagion)$/;
+const PAROLE_DIZIONARIO = new Set(DIZIONARIO.flatMap(([, , p]) => p.split(' ').map(radice)));
+function cosaDaSola(x, voci, prodotti) {
+  const r = radice(norma(x)); if (!r || NON_COSE.test(r)) return false;
+  return PAROLE_DIZIONARIO.has(r) || trovaVoce(x, voci, prodotti)?.p === 100;
+}
+// «radicchio di campo cetrioli» (la «e» il telefono a volte non la scrive): in fondo c'è una cosa a sé → sono due cose.
+// Non si stacca dopo «di», «al», «con»…: «pasta al pomodoro», «succo di mela» restano una cosa sola
+function staccaCoda(nome, voci, prodotti) {
+  const w = nome.split(' ').filter(Boolean); const code = [];
+  const conosciuta = (x) => cosaDaSola(x, voci, prodotti) || !!indovina(x) || (trovaVoce(x, voci, prodotti)?.p || 0) >= 85;
+  while (w.length >= 2) {
+    const ult = w[w.length - 1]; const prima = w[w.length - 2];
+    if (VUOTE.has(prima) || ATTACCO.has(prima) || ARTICOLI.has(prima)) break;
+    if (!cosaDaSola(ult, voci, prodotti) || !conosciuta(w[0])) break;
+    if (trovaVoce(w.join(' '), voci, prodotti)?.p === 100) break; // il nome intero è una voce: resta una cosa sola
+    code.unshift(w.pop());
+  }
+  return code.length ? [w.join(' '), ...code] : [nome];
+}
+
 // Dal testo dettato alle proposte da confermare
-export function capisci(testo, voci, prodotti, { esatto = false } = {}) {
+// nonPiuSpecifica/ammesse (1.6): vedi trovaVoce
+export function capisci(testo, voci, prodotti, { esatto = false, nonPiuSpecifica = false, ammesse = null } = {}) {
   const capito = []; const pezzi = [];
   for (const pezzo of dividi(testo)) {
     const l = leggiPezzo(pezzo);
@@ -171,10 +205,12 @@ export function capisci(testo, voci, prodotti, { esatto = false } = {}) {
     const nota = (x) => (trovaVoce(x, voci, prodotti)?.p || 0) >= 85;
     if ((!intero || intero.p < 85) && parole.length > 1 && (parole.every(nota) || (parole.length >= 3 && parole.every((x) => nota(x) || indovina(x))))) {
       parole.forEach((x, k) => pezzi.push({ ...l, nome: x, n: k === 0 ? l.n : null, m: k === 0 ? l.m : null, detto: x }));
+    } else if (!intero || intero.p < 100) {
+      staccaCoda(l.nome, voci, prodotti).forEach((x, k) => pezzi.push({ ...l, nome: x, n: k === 0 ? l.n : null, m: k === 0 ? l.m : null, detto: k === 0 && x === l.nome ? pezzo : x }));
     } else pezzi.push({ ...l, detto: pezzo });
   }
   for (const l of pezzi) {
-    const t = trovaVoce(l.nome, voci, prodotti, { esatto });
+    const t = trovaVoce(l.nome, voci, prodotti, { esatto, nonPiuSpecifica, ammesse });
     const voce = t?.voce || { id: null, nome: maiuscola(l.nome), ...(indovina(l.nome) || { reparto: 'dispensa', unita: 'pz' }) };
     const { q, circa } = quantita(voce, l.n, l.m, prodotti);
     const passo = voce.unita === 'pz' ? 1 : 0.05;

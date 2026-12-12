@@ -1114,3 +1114,21 @@ test('lista a voce con i preferiti: il preferito entra già scelto nel giro del 
   assert.equal(c4.lista.filter((x) => x.voce === 'Zucchine').length, 1); assert.equal(c4.esito[0].nuova, false); assert.equal(c3.esito[0].nuova, true);
   await chiama('POST', '/api/preferiti', { voce_id: voce('Zucchine'), prodotto_id: null });
 });
+
+test('1.6 voce: «noci» non diventa «Noci sgusciate» (salvo preferito); «radicchio di campo cetrioli» sono due cose', async () => {
+  await chiama('DELETE', '/api/lista');
+  const ns = db.prepare("INSERT INTO voci (nome, reparto, unita) VALUES ('Noci sgusciate', 'dispensa', 'kg')").run().lastInsertRowid;
+  let r = await chiama('POST', '/api/lista/voce', { testo: 'noci' });
+  assert.equal(r.capito.length, 1); assert.equal(r.capito[0].nome, 'Noci'); assert.ok(r.capito[0].nuova, 'voce generica da scegliere al supermercato');
+  // con un preferito sulla voce più precisa, «noci» va lì
+  const p = await chiama('POST', '/api/prodotti', { voce_id: Number(ns), nome: 'Noci sgusciate Eurospin', quantita: '0,2' });
+  await chiama('POST', '/api/preferiti', { voce_id: Number(ns), prodotto_id: p.id });
+  r = await chiama('POST', '/api/lista/voce', { testo: 'noci' });
+  assert.equal(r.capito[0].voce_id, Number(ns)); assert.equal(r.capito[0].preferito?.prodotto_id, p.id);
+  await chiama('POST', '/api/preferiti', { voce_id: Number(ns), prodotto_id: null });
+  for (const testo of ['radicchio di campo e cetrioli', 'radicchio di campo cetrioli']) {
+    r = await chiama('POST', '/api/lista/voce', { testo });
+    assert.deepEqual(r.capito.map((c) => c.nome.toLowerCase()), ['radicchio di campo', 'cetrioli'], testo);
+  }
+  for (const testo of ['pasta al pomodoro', 'succo di mela', 'pomodori ciliegini']) assert.equal((await chiama('POST', '/api/lista/voce', { testo })).capito.length, 1, testo);
+});

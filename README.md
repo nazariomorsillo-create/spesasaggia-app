@@ -4,6 +4,14 @@ Nome del progetto nella cartella: giro-spesa.
 
 WS Solution SRL · versione 0.22.0 (01/11/2026)
 
+## Novità della 1.6 — voce più affidabile
+
+- «radicchio di campo cetrioli» (quando il telefono non scrive la «e») sono due cose: se in fondo c'è una cosa della spesa a sé, si stacca. Non dopo «di», «al», «con»: «pasta al pomodoro», «succo di mela», «pomodori ciliegini» restano una cosa sola.
+- Detto «noci» non diventa più «Noci sgusciate» (né «latte» → «Latte UHT parzialmente scremato»): come quando si scrive, vale la voce con quel nome, altrimenti nasce quella generica da scegliere al supermercato. Una voce più precisa vale solo se lì la famiglia ha un preferito.
+- Microfono ritoccato subito dopo una dettatura: se il telefono rifiuta il primo avvio (il microfono di prima non è ancora libero) l'app riprova da sola fino a 5 volte, senza mostrare errori.
+- Nel riepilogo «Fatto: è in lista» c'è «Ho sentito: «…»», il testo capito dal telefono.
+- La guida «Installa» indica app.spesasaggia.it (non spesasaggia.it, che è il sito).
+
 ## Novità della 1.5 — a voce, i preferiti vanno dritti nel giro
 
 - Lista a voce senza conferma (Nazario, 11/12): quello che dici al microfono (o scrivi nel riquadro della voce) entra subito in lista. Se per quella cosa la famiglia ha un **preferito** (★ nella scheda del prodotto), la riga nasce già con quel prodotto, scelta, e finisce nel giro del supermercato dove costa meno tra i tuoi (o del suo marchio): «mozzarella» → la mozzarella preferita di Eurospin nel giro di Eurospin, «salsiccia» → Lidl. Senza preferito resta in lista, da assegnare con «Scegli», come prima.

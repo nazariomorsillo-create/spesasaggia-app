@@ -65,7 +65,7 @@ function Pagina() {
   </div>;
 }
 function Barra({ b }) {
-  return <div className={`tel-barra ${b.dove}`}>{b.icone.map((i) => (i === 'indirizzo' ? <span key={i} className="tel-indirizzo">spesasaggia.it</span> : <Tasto key={i} i={i} punta={b.punta === i} />))}</div>;
+  return <div className={`tel-barra ${b.dove}`}>{b.icone.map((i) => (i === 'indirizzo' ? <span key={i} className="tel-indirizzo">app.spesasaggia.it</span> : <Tasto key={i} i={i} punta={b.punta === i} />))}</div>;
 }
 function Voci({ voci, punta, griglia }) {
   return <div className={griglia ? 'tel-griglia' : 'tel-voci'}>{voci.map(([i, t], k) => <div key={t} className={`tel-voce${k === punta ? ' punta' : ''}`}>{SIMBOLI[i]}<span>{t}</span>{k === punta && <Dito />}</div>)}</div>;
@@ -74,7 +74,7 @@ function Voci({ voci, punta, griglia }) {
 function Conferma({ tipo }) {
   if (tipo === 'ios' || tipo === 'ios26') return <div className="tel-conferma ios">
     <div className="tel-conferma-testa"><span>Annulla</span><b>Aggiungi a Home</b><span className="tel-voce punta tel-aggiungi">Aggiungi<Dito /></span></div>
-    <div className="riga"><img src="/icona-192.png" alt="" /><div className="colonna"><b>Spesa Saggia</b><span className="muto">spesasaggia.it</span></div></div>
+    <div className="riga"><img src="/icona-192.png" alt="" /><div className="colonna"><b>Spesa Saggia</b><span className="muto">app.spesasaggia.it</span></div></div>
     {tipo === 'ios26' && <div className="riga fra tel-interruttore"><span>Apri come app web</span><span className="tel-switch" aria-label="acceso" /></div>}
   </div>;
   return <div className="tel-velo"><div className="tel-dialogo">
@@ -92,7 +92,7 @@ function SchermataHome() {
 // la finestra «Condividi» dell'iPhone: chiusa (con le app) o aperta con «Visualizza altro»
 function FoglioCondividi({ f }) {
   return <div className="tel-velo"><div className="tel-foglio">
-    <div className="tel-foglio-testa"><img src="/icona-192.png" alt="" /><div className="colonna"><b>Spesa Saggia</b><span>spesasaggia.it</span></div></div>
+    <div className="tel-foglio-testa"><img src="/icona-192.png" alt="" /><div className="colonna"><b>Spesa Saggia</b><span>app.spesasaggia.it</span></div></div>
     {!f.aperto && <div className="tel-foglio-app">{[['#2F7CF6', 'AirDrop'], ['#34C759', 'Messaggi'], ['#2F7CF6', 'Mail'], ['#fff', 'Safari']].map(([c, t]) => <span key={t}><i style={{ background: c }} />{t}</span>)}</div>}
     <div className="tel-foglio-azioni">{[['copia', 'Copia'], ['dispositivo', 'Invia al dispositivo'], ['occhiali', 'Elenco lettura'], [f.aperto ? 'giu' : 'giu', f.aperto ? 'Mostra meno' : 'Visualizza altro']].map(([i, t], k) => <span key={t} className={`tel-azione${!f.aperto && k === 3 ? ' punta' : ''}`}><i className={f.aperto && k === 3 ? 'su' : ''}>{SIMBOLI[i]}</i>{t}{!f.aperto && k === 3 && <Dito />}</span>)}</div>
     {f.aperto && <>
@@ -147,7 +147,7 @@ const GUIDE = {
     FATTO,
   ] },
   'ios-altro': { nome: 'iPhone · altro browser', passi: [
-    { s: { barra: { dove: 'sotto', icone: ['indietro', 'indirizzo', 'righe'], punta: 'righe' } }, t: <>Apri il <b>menu</b> del browser <Tasto i="righe" /> e cerca <b>«Condividi»</b>.</>, nota: 'Se non trovi la voce, apri spesasaggia.it con Safari: lì i passi sono sicuri.' },
+    { s: { barra: { dove: 'sotto', icone: ['indietro', 'indirizzo', 'righe'], punta: 'righe' } }, t: <>Apri il <b>menu</b> del browser <Tasto i="righe" /> e cerca <b>«Condividi»</b>.</>, nota: 'Se non trovi la voce, apri app.spesasaggia.it con Safari: lì i passi sono sicuri.' },
     ...PASSI_CONDIVIDI,
     { s: { conferma: 'ios' }, t: <>Tocca <b>«Aggiungi»</b> in alto a destra.</> },
     FATTO,
@@ -216,7 +216,7 @@ export function InstallaApp({ sempre = false }) {
     <div className="riga fra"><h2>Metti l'app sul telefono</h2>{!sempre && <button type="button" className="b tondo" onClick={chiudi} aria-label="Chiudi"><Icona n="chiudi" d={22} /></button>}</div>
     <p>Così la apri dall'icona, come le altre app, senza cercare il sito. Ci vuole un minuto.</p>
     {promptInstalla && <button type="button" className="b pieno grande" onClick={installa}>Installa l'app</button>}
-    {d === 'computer' ? <p>Questa app è fatta per il telefono: apri <b>spesasaggia.it</b> sul cellulare e qui trovi la guida passo passo. <span className="muto piccolo">Sul computer, con Chrome o Edge, puoi installarla dall'icona con la freccia nella barra dell'indirizzo.</span></p>
+    {d === 'computer' ? <p>Questa app è fatta per il telefono: apri <b>app.spesasaggia.it</b> sul cellulare e qui trovi la guida passo passo. <span className="muto piccolo">Sul computer, con Chrome o Edge, puoi installarla dall'icona con la freccia nella barra dell'indirizzo.</span></p>
       : guida ? <GuidaInstalla iniziale={d} />
       : <button type="button" className={`b grande${promptInstalla ? '' : ' pieno'}`} onClick={() => setGuida(true)}>{promptInstalla ? 'Non funziona? Guida passo passo' : 'Mostrami come fare, passo passo'}</button>}
     {!sempre && <button type="button" className="link" onClick={chiudi}>L'ho fatto, non mostrarlo più</button>}

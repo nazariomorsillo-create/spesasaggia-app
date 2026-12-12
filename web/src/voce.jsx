@@ -9,7 +9,9 @@ const IPHONE = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navig
 
 const SILENZIO_MS = 3000;      // dopo che hai parlato, 3 secondi di silenzio e mi fermo da solo
 const NIENTE_MS = 10000;       // se in 10 secondi non sento niente, mi fermo e te lo dico
-const AVVIO_MS = 6000;         // se il microfono non parte in 6 secondi, te lo dico
+const AVVIO_MS = 8000;         // se il microfono non parte in 8 secondi, te lo dico
+const SUBITO_MS = 1500;        // 1.6: un tentativo che si chiude entro 1,5 secondi senza aver sentito niente è un «falso avvio»
+const TENTATIVI = 5;           // 1.6: quante volte riprovo da solo un falso avvio (subito dopo una dettatura il telefono tiene ancora il microfono)
 const MASSIMO_MS = 45000;      // una registrazione dura al massimo 45 secondi
 const NON_SENTITO = IPHONE
   ? 'Non ho sentito niente. Tocca il microfono e parla subito. Se non funziona, scrivi qui sotto: tocca il riquadro e usa il microfono della tastiera.'
@@ -26,6 +28,9 @@ function unisci(risultati) {
   }
   return pezzi.join(' ');
 }
+
+// un tentativo appena partito che si chiude senza aver sentito niente
+const falsoAvvio = (s) => !s.testo() && !s.ultimo && Date.now() - s.tentativoDal < SUBITO_MS;
 
 export function useMicrofono(onTesto) {
   const [fase, setFase] = useState('spento'); // spento | avvio | ascolto
@@ -46,7 +51,7 @@ export function useMicrofono(onTesto) {
   }, []);
 
   const parti = useCallback((s) => {
-    const r = new Riconoscimento(); s.r = r;
+    const r = new Riconoscimento(); s.r = r; s.tentativoDal = Date.now();
     r.lang = 'it-IT'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
     const pronto = () => { if (s.chiusa) return; if (!s.partito) { s.partito = true; s.ascoltoDal = Date.now(); } setFase('ascolto'); };
     r.onstart = pronto; r.onaudiostart = pronto; r.onspeechstart = () => { pronto(); s.ultimo = Date.now(); };
@@ -57,6 +62,9 @@ export function useMicrofono(onTesto) {
     };
     r.onerror = (e) => {
       if (s.chiusa) return;
+      // 1.6 (Nazario, 12/12): ritoccato il microfono subito dopo una dettatura, il telefono a volte rifiuta il primo avvio
+      // («microfono occupato», «interrotto»): non è un problema vero, riprovo da solo (vedi onend) senza dirti niente
+      if (falsoAvvio(s) && ['audio-capture', 'aborted', 'no-speech'].includes(e.error)) return;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         s.errore = true; setErrore(IPHONE ? 'Il telefono non mi lascia usare il microfono. Su iPhone controlla: Impostazioni → Generali → Tastiera → Dettatura attiva, e Impostazioni → Safari → Microfono → Consenti. Intanto puoi scrivere qui sotto.' : 'Il telefono non mi lascia usare il microfono: consentilo nelle impostazioni del browser per questo sito, oppure scrivi qui sotto.');
       } else if (e.error === 'network') {
@@ -72,6 +80,12 @@ export function useMicrofono(onTesto) {
       if (s.corrente) { s.pezzi.push(s.corrente); s.corrente = ''; }
       if (s.errore) { chiudi(true); return; }
       const t = s.testo(); const ora = Date.now();
+      // 1.6: falso avvio (subito chiuso senza sentire niente): si riprova da solo, con un attimo di pausa in più ogni volta
+      if (falsoAvvio(s) && s.falsi < TENTATIVI && ora - s.inizio < AVVIO_MS) {
+        s.falsi += 1; s.partito = false; setFase('avvio');
+        setTimeout(() => { if (s.chiusa) return; try { parti(s); } catch { chiudi(true); } }, 250 * s.falsi);
+        return;
+      }
       // si riparte da soli: su iPhone solo la prima volta (quando compare la richiesta del microfono), sugli altri finché c'è tempo
       const riparti = IPHONE ? (!t && s.riavvii < 1 && ora - s.inizio < 2500)
         : (s.riavvii < 8 && ora - s.inizio < MASSIMO_MS && !(t && ora - s.ultimo > SILENZIO_MS));
@@ -87,7 +101,7 @@ export function useMicrofono(onTesto) {
     setErrore(''); setParziale('');
     if (!Riconoscimento) return false;
     if (sess.current) chiudi(false);
-    const s = { pezzi: [], corrente: '', inizio: Date.now(), ascoltoDal: 0, ultimo: 0, riavvii: 0, partito: false, chiusa: false, errore: false };
+    const s = { pezzi: [], corrente: '', inizio: Date.now(), ascoltoDal: 0, ultimo: 0, riavvii: 0, falsi: 0, tentativoDal: 0, partito: false, chiusa: false, errore: false };
     s.testo = () => [...s.pezzi, s.corrente].join(' ').replace(/\s+/g, ' ').trim();
     sess.current = s; setFase('avvio'); setSecondi(0);
     // l'orologio: mostra i secondi e si ferma da solo nei casi in cui il telefono resterebbe "appeso"
@@ -101,7 +115,8 @@ export function useMicrofono(onTesto) {
       if (!t && s.partito && ora - s.ascoltoDal > NIENTE_MS) { chiudi(true); return; }
       if (ora - s.inizio > MASSIMO_MS) chiudi(true);
     }, 250);
-    try { parti(s); return true; } catch { s.errore = true; setErrore('Il microfono non è partito. Tocca di nuovo il microfono, oppure scrivi qui sotto.'); chiudi(false); return false; }
+    // 1.6: se il telefono rifiuta subito l'avvio (il microfono di prima non è ancora libero), si riprova tra un attimo
+    try { parti(s); return true; } catch { if (s.falsi < TENTATIVI) { s.falsi += 1; setTimeout(() => { if (s.chiusa) return; try { parti(s); } catch { s.errore = true; setErrore('Il microfono non è partito. Tocca di nuovo il microfono, oppure scrivi qui sotto.'); chiudi(false); } }, 400); return true; } s.errore = true; setErrore('Il microfono non è partito. Tocca di nuovo il microfono, oppure scrivi qui sotto.'); chiudi(false); return false; }
   }, [chiudi, parti]);
 
   const ferma = useCallback(() => chiudi(true), [chiudi]);   // «Ho finito»: si usa subito quello che ho sentito
@@ -112,7 +127,7 @@ export function useMicrofono(onTesto) {
 
 const tempo = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export function Parla({ mic, esito, attesa, onTesto, onChiudi, onTogli, onAnnulla }) {
+export function Parla({ mic, esito, sentito = '', attesa, onTesto, onChiudi, onTogli, onAnnulla }) {
   const [scritto, setScritto] = useState('');
   const chiudi = () => { mic.annulla(); onChiudi(); };
   useEffect(() => { const f = (e) => e.key === 'Escape' && chiudi(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); });
@@ -152,6 +167,7 @@ export function Parla({ mic, esito, attesa, onTesto, onChiudi, onTogli, onAnnull
       {!mic.ascolta && attesa && <div className="stato-mic capisco" role="status"><span className="pallino" aria-hidden="true" /><b>Sto capendo cosa hai detto…</b></div>}
 
       {!mic.ascolta && ci && !attesa && <>
+        {sentito && <p className="sentito"><Icona n="microfono" d={18} /> Ho sentito: <b>«{sentito}»</b></p>}
         <p className="muto" style={{ margin: '0 0 6px' }}>Messo in lista senza chiederti niente: le cose con un tuo preferito sono già nel giro del loro supermercato.</p>
         {nelGiro.length > 0 && <><h3 className="titolo-detta"><Icona n="negozio" d={22} /> Già nel giro</h3><ul className="capito dette">{nelGiro.map((e) => <Riga key={e.riga_id} e={e} />)}</ul></>}
         {daAssegnare.length > 0 && <><h3 className="titolo-detta"><Icona n="lista" d={22} /> In lista, da assegnare</h3><ul className="capito dette">{daAssegnare.map((e) => <Riga key={e.riga_id} e={e} />)}</ul></>}

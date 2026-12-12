@@ -5441,3 +5441,6 @@ ul.acquisti.da-spuntare > li.corsia-testa.fatto > span { color: #6b6b6b; }
   background: var(--pomodoro-tenue);
   border-color: var(--pomodoro);
 }
+/* 1.6: nel riepilogo della voce, cosa ha sentito il telefono */
+.sentito { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .95rem; color: var(--testo-2, #555); }
+.sentito b { color: var(--testo, #222); }

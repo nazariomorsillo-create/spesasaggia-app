@@ -47,6 +47,7 @@ export default function App() {
   const [avviso, setAvviso] = useState('');
   const [parla, setParla] = useState(false);
   const [esito, setEsito] = useState([]); // 1.5: cosa è entrato in lista con la voce, e dove
+  const [sentito, setSentito] = useState(''); // 1.6: il testo che il telefono ha sentito, scritto nel riepilogo
   const [attesa, setAttesa] = useState(false);
   const [inBenvenuto, setInBenvenuto] = useState(false);
   useEffect(() => { const f = () => stato.ricarica(); addEventListener('accesso', f); return () => removeEventListener('accesso', f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -88,7 +89,7 @@ export default function App() {
   // 1.5 (Nazario, 11/12): detto a voce → in lista subito, senza conferma. Chi ha un preferito va dritto nel giro del suo
   // supermercato; il resto resta in lista da assegnare. Poi il riepilogo: cosa è finito dove, con la X per togliere.
   const capito = useCallback(async (testo) => {
-    setAttesa(true);
+    setAttesa(true); setSentito(testo);
     try {
       const r = await api('/api/lista/voce', { metodo: 'POST', corpo: { testo } });
       if (!r.capito.length) { mic.setErrore(`Ho sentito «${testo}» ma non ho trovato cose da comprare. Riprova dicendo, per esempio: «il latte e due chili di patate».`); return; }
@@ -156,7 +157,7 @@ export default function App() {
       <a href="#offerte" aria-current={sezione === 'offerte' ? 'page' : undefined}><Icona n="offerta" />Offerte{s?.offerte > 0 && <span className="conta" aria-label={`${s.offerte} offerte`}>{s.offerte > 99 ? '99+' : s.offerte}</span>}</a>
       <a href="#altro" aria-current={sezione === 'altro' ? 'page' : undefined}><Icona n="altro" />Altro</a>
     </nav>
-    {parla && <Parla mic={mic} esito={esito} attesa={attesa} onTesto={capito} onChiudi={chiudiParla} onTogli={togliDetta} onAnnulla={annullaDette} />}
+    {parla && <Parla mic={mic} esito={esito} sentito={sentito} attesa={attesa} onTesto={capito} onChiudi={chiudiParla} onTogli={togliDetta} onAnnulla={annullaDette} />}
   </>);
 }
 function Torna({ a, t = 'Indietro' }) {
