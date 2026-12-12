@@ -32,6 +32,8 @@ const DIZIONARIO = [
   ['bevande', 'l', 'acqu vin birr succ aranciat cola te spremut bibit gassos'],
   ['casa', 'pz', 'detersiv sapon shampo bagnoschium dentifric spazzolin carta igienic scottex tovagliol fazzolett ammorbident candeggin sgrassator spugn sacchett pannolin assorbent rasoi deodorant lavastovigl lavatric pellicol alluminio'],
   ['dispensa', 'l', 'oli acet passat'],
+  // 1.7: frutta secca («alici noci cetrioli» perdeva le noci)
+  ['dispensa', 'kg', 'noci noce mandorl nocciol pistacchi arachid anacard pinol uvett datter prugne secch castagn'],
   ['dispensa', 'kg', 'past spaghett penn fusill rigaton riso farin zuccher sal caff biscott cere legum fagiol ceci lenticch tonn scatolett polpa pelat sugh marmellat crem nocciol miel cioccolat muesl fett orzo cous semol'],
 ];
 
@@ -220,7 +222,18 @@ export function capisci(testo, voci, prodotti, { esatto = false, nonPiuSpecifica
     } else pezzi.push({ ...l, detto: pezzo });
   }
   for (const l of pezzi) {
-    const t = trovaVoce(l.nome, voci, prodotti, { esatto, nonPiuSpecifica, ammesse });
+    let t = trovaVoce(l.nome, voci, prodotti, { esatto, nonPiuSpecifica, ammesse });
+    if (t && nonPiuSpecifica) {
+      const senzaProdotti = !prodotti.some((p) => p.voce_id === t.voce.id);
+      const detto = radici(l.nome); const nome = radici(t.voce.nome);
+      // 1.7: la voce dice di meno e le parole in più sono un'altra cosa della spesa («alici noci» → «Alice»): non vale
+      if (t.p < 100 && detto.some((x) => !nome.includes(x) && PAROLE_DIZIONARIO.has(x))) t = null;
+      // 1.7: una voce senza prodotti scritta in un altro modo («Alice» per «alici»): vale quella con il nome detto, o una nuova
+      else if (t.p === 100 && senzaProdotti && norma(t.voce.nome) !== norma(l.nome)) {
+        const uguale = voci.find((v) => norma(v.nome) === norma(l.nome));
+        t = uguale ? { ...t, voce: uguale } : null;
+      }
+    }
     const voce = t?.voce || { id: null, nome: maiuscola(l.nome), ...(indovina(l.nome) || { reparto: 'dispensa', unita: 'pz' }) };
     const { q, circa } = quantita(voce, l.n, l.m, prodotti);
     const passo = voce.unita === 'pz' ? 1 : 0.05;

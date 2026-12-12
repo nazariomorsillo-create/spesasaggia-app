@@ -4,6 +4,10 @@ Nome del progetto nella cartella: giro-spesa.
 
 WS Solution SRL · versione 0.22.0 (01/11/2026)
 
+## Novità della 1.8
+
+- «Alici noci cetrioli» (Nazario, 12/12) diventava «Alice» + «Cetrioli»: ora sono tre cose. La frutta secca (noci, mandorle, nocciole, pistacchi…) è nel dizionario della voce; una voce che dice di meno non vale se le parole lasciate fuori sono un'altra cosa della spesa; una voce senza prodotti scritta in un altro modo («Alice») non prende il posto di quella detta («Alici»).
+
 ## Novità della 1.7 — il microfono la seconda volta
 
 - iPhone (Nazario, 12/12): ritoccato il microfono dopo una dettatura, si apriva «Microfono spento» e chiedeva di scrivere. Il riconoscimento di prima si spegneva ancora mentre partiva il nuovo, e l'iPhone non passava l'audio al nuovo. Ora il vecchio si spegne con calma (stop) e il nuovo aspetta che sia spento (al massimo 2,5 secondi, intanto «Aspetta, tra un attimo puoi parlare»); se parte ma non sente proprio niente nei primi secondi, riprova da solo.

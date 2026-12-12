@@ -1133,6 +1133,9 @@ test('1.6 voce: «noci» non diventa «Noci sgusciate» (salvo preferito); «rad
   db.prepare("INSERT INTO voci (nome, reparto, unita) VALUES ('Bresaola radicchio di campo', 'fresco', 'kg')").run(); // nata da un errore di ascolto, senza prodotti
   r = await chiama('POST', '/api/lista/voce', { testo: 'bresaola radicchio di campo' });
   assert.deepEqual(r.capito.map((c) => c.nome.toLowerCase()), ['bresaola', 'radicchio di campo']);
+  db.prepare("INSERT INTO voci (nome, reparto, unita) VALUES ('Alice', 'dispensa', 'kg')").run(); // scritta male, senza prodotti
+  r = await chiama('POST', '/api/lista/voce', { testo: 'Alici noci cetrioli' });
+  assert.deepEqual(r.capito.map((c) => c.nome.toLowerCase()), ['alici', 'noci', 'cetrioli']);
   r = await chiama('POST', '/api/lista/voce', { testo: 'tonno in scatola' }); assert.equal(r.capito[0].nome, 'Tonno in scatola');
   for (const testo of ['pasta al pomodoro', 'succo di mela', 'pomodori ciliegini', 'yogurt fragola', 'carne macinata', 'detersivo per piatti']) assert.equal((await chiama('POST', '/api/lista/voce', { testo })).capito.length, 1, testo);
 });
